@@ -1,0 +1,79 @@
+# CompTIA Security+ (SY0-701) — Objective 2.3: Vulnerabilities
+
+**Objective:** Explain various types of vulnerabilities (Application, Operating System, Web-Based, Hardware, Virtualization, Cloud-Specific, Supply Chain, Cryptographic, and Misconfigurations).  
+**Study Date:** November 29, 2026  
+
+---
+
+## 1. Web Application Vulnerabilities (OWASP Top Risks)
+
+| Vulnerability | Mechanism / How It Works | Primary Remediation |
+| :--- | :--- | :--- |
+| **SQL Injection (SQLi)** | Unsanitized user input alters backend SQL query logic (e.g., `' OR '1'='1`) to dump or modify database records | **Parameterized queries (prepared statements)**, input validation, least-privilege DB accounts |
+| **Cross-Site Scripting (XSS)** | Malicious JavaScript is injected into a web app and executes inside the **victim's browser** (Stored, Reflected, DOM-based) | Context-aware **output encoding**, input sanitization, Content Security Policy (CSP) headers |
+| **Cross-Site Request Forgery (CSRF)** | Tricks an already-authenticated user's browser into submitting an unintended state-changing request (e.g., password/email change) | Synchronizer **anti-CSRF tokens** and `SameSite=Strict/Lax` cookie attributes |
+| **Directory / Path Traversal** | Manipulating file paths with `../` sequences (`../../../../etc/passwd`) to read files outside the web root | Canonical path resolution, allowlisting filenames, chroot/container isolation |
+| **XML External Entity (XXE)** | Exploiting poorly configured XML parsers to read local files or perform Server-Side Request Forgery (SSRF) | Disable external entity resolution (`disallow-doctype-decl`) in XML parsers |
+
+---
+
+## 2. Software, Memory & OS Vulnerabilities
+
+| Vulnerability | Mechanism / How It Works | Primary Remediation |
+| :--- | :--- | :--- |
+| **Buffer Overflow** | Writing more data into a fixed-length stack/heap buffer than allocated, overwriting adjacent memory/return pointers to execute shellcode | Bounds checking, safe memory languages (Rust), **ASLR** (Address Space Layout Randomization), **DEP / NX bit** |
+| **Memory Injection** | Injecting malicious code/DLLs directly into the address space of a legitimate running process (process hollowing / DLL injection) | Behavioral EDR monitoring, code signing enforcement, Credential Guard |
+| **Race Condition (TOCTOU)** | *Time-of-Check to Time-of-Use* flaw where an attacker modifies a shared resource/file between the security check and actual execution | Atomic operations, proper mutex/file locking |
+| **Privilege Escalation** | **Vertical:** Standard user elevates to `root`/`Administrator`. **Horizontal:** User A accesses User B's peer-level resources | Principle of least privilege, patching kernel/SUID flaws, RBAC enforcement |
+| **Improper Error Handling** | Verbose stack traces, SQL errors, or debug messages exposing internal paths, DB versions, or logic to attackers | Custom generic error pages in production; log detailed errors server-side only |
+| **Malicious Update / Unpatched Software** | Running outdated software with known CVEs or installing Trojanized updates | Automated patch management, cryptographic signature verification on updates |
+
+---
+
+## 3. Hardware, Virtualization & Cloud Vulnerabilities
+
+| Category | Vulnerability | Mechanism & Exam Clue |
+| :--- | :--- | :--- |
+| **Hardware** | **Side-Channel Attack** | Extracts cryptographic keys or secrets via physical/microarchitectural leakages: **CPU cache timing** (Spectre/Meltdown), power consumption, or electromagnetic (EM) emanations |
+| **Hardware / Firmware** | **Firmware / UEFI Vulnerability** | Rootkits flashed into BIOS/UEFI SPI memory that persist across OS reinstalls and hard drive replacements. Mitigated by **Secure Boot** and **TPM Measured Boot** |
+| **Hardware Lifecycle** | **End-of-Life (EOL) / End-of-Support (EOS)** | Hardware or OS that no longer receives vendor security patches (requires replacement or network isolation/WAF compensating controls) |
+| **Virtualization** | **VM Escape** | Malware inside a guest virtual machine breaks out of isolation to compromise the underlying **hypervisor** and adjacent VMs |
+| **Virtualization** | **Resource Reuse / VM Sprawl** | Unpatched, forgotten VMs proliferating without oversight (**VM sprawl**) or residual memory/disk data leaking between tenants (**resource reuse**) |
+| **Cloud-Specific** | **Misconfigured Cloud Storage / IAM** | Publicly readable S3 buckets/Blob containers, overly permissive IAM wildcard policies (`*`), or exposed API keys in public repos |
+
+---
+
+## 4. Supply Chain, Zero-Day & Misconfigurations
+
+- **Zero-Day Vulnerability:** A flaw actively discovered or exploited before the vendor releases an official patch. Requires **compensating controls** (WAF virtual patching, microsegmentation, IPS signatures, EDR behavioral blocking).
+- **Supply Chain Vulnerability:**
+  - **Service Provider:** Compromised Managed Service Provider (MSP) RMM tool used to push ransomware to clients.
+  - **Hardware Provider:** Counterfeit network gear or hardware implants introduced during manufacturing/shipping.
+  - **Software Provider:** Compromised build pipeline or poisoned open-source dependency (`npm`, `PyPI`).
+- **System Misconfigurations:** Default credentials, open ports, weak TLS ciphers (`TLS 1.0/1.1`), missing encryption, or permissive firewall rules (`ANY -> ANY`).
+
+---
+
+## 5. Key Exam Distinctions & Traps
+
+- **XSS vs. CSRF:**
+  - **XSS** exploits the **user's trust in a website** (malicious script runs *inside* the site's origin in the victim's browser).
+  - **CSRF** exploits a **website's trust in the user's browser** (forged request sent *from* another site using the victim's active session cookie).
+- **Buffer Overflow Defenses:** Always connect **ASLR** (randomizing memory layout) and **DEP / NX** (marking stack/heap non-executable) directly to mitigating **buffer overflow** exploits.
+- **Side-Channel vs. Brute Force:** Brute force guesses keys mathematically; **side-channel attacks** measure indirect physical artifacts (timing, power draw, acoustic/EM signals) during computation.
+
+---
+
+## 6. Practical Lab Verification (Kali Linux)
+
+### Local Vulnerability & Patch Surface Audit (`dpkg` & `searchsploit` concept)
+Checking installed package versions and verifying kernel ASLR protection (`kernel.randomize_va_space = 2`) on Linux:
+
+```text
+# 1. Verify ASLR (Address Space Layout Randomization) is fully enabled (2 = full randomization)
+$ sysctl kernel.randomize_va_space
+kernel.randomize_va_space = 2
+
+# 2. Check for world-writable files in /etc (common misconfiguration audit)
+$ find /etc -maxdepth 2 -perm -0002 -type f 2>/dev/null
+(no output = no world-writable config files)

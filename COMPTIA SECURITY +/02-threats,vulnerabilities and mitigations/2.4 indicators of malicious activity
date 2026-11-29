@@ -1,0 +1,83 @@
+# CompTIA Security+ (SY0-701) — Objective 2.4: Indicators of Malicious Activity
+
+**Objective:** Given a scenario, analyze potential indicators associated with malicious activity (Malware, Network Attacks, Application Attacks, and Host/Account Indicators).  
+**Study Date:** November 29, 2026  
+
+---
+
+## 1. Malware Types & Behavioral Indicators
+
+| Malware Type | Mechanism & Propagation | Primary Exam Indicator |
+| :--- | :--- | :--- |
+| **Ransomware** | Encrypts local and mapped network files (often deletes Volume Shadow Copies) and demands payment | `.locked`/unknown extensions, ransom notes (`README.txt`), spike in disk I/O, **double extortion** (exfiltrate + encrypt) |
+| **Trojan** | Disguises itself as legitimate software to trick users into executing it | Unexpected outbound C2 connections right after running a cracked utility or fake installer |
+| **Worm** | Self-replicates across networks **without user interaction** by exploiting unpatched services (e.g., SMB) | Sudden horizontal lateral spread across subnets and massive bandwidth spikes |
+| **Rootkit** | Hides deep inside the OS kernel, hypervisor, or UEFI/BIOS firmware to conceal processes, files, and network sockets | Discrepancy between OS APIs (`ps`/`netstat`) and raw disk/memory forensics; survives OS reinstalls (firmware rootkit) |
+| **Keylogger / Spyware** | Captures keystrokes, clipboard data, screenshots, or browser credentials silently | Hidden background processes hooking keyboard APIs; periodic small outbound beacons |
+| **Logic Bomb** | Dormant malicious payload triggered by a specific condition (date/time, user deletion, specific file change) | Sabotage/deletion executing immediately after an employee's account is disabled in Active Directory |
+| **Bloatware / PUP** | Pre-installed unwanted software or bundled adware degrading performance and expanding attack surface | Unapproved browser toolbars, high background RAM/CPU usage, intrusive pop-ups |
+| **Fileless Malware** | Executes purely in system RAM using legitimate built-in tools (**LOLBins**: `PowerShell`, `WMI`, `certutil`, `mshta`) | Zero malicious binaries written to disk; flagged via PowerShell script-block logging or EDR memory inspection |
+
+---
+
+## 2. Network-Based Attack Indicators
+
+| Attack Type | How It Works | Key Log / Packet Indicator |
+| :--- | :--- | :--- |
+| **DDoS / DoS** | Floods target bandwidth or state tables (SYN flood, UDP amplification, HTTP flood) | Sudden exhaustion of CPU/bandwidth; thousands of half-open `SYN_RECV` connections from spoofed/distributed IPs |
+| **DNS Poisoning / Spoofing** | Corrupts DNS resolver cache so legitimate domains resolve to attacker-controlled IPs | Users redirected to fake login pages despite typing the exact valid URL (`nslookup` returns unexpected IP) |
+| **ARP Poisoning (Spoofing)** | Sends forged ARP replies linking attacker's MAC address to the default gateway's IP | Multiple IP addresses mapping to the **same MAC address** in `arp -a`; enables local LAN Man-in-the-Middle (MitM) |
+| **MAC Flooding** | Overflows a network switch's CAM (MAC address) table with thousands of fake source MACs | Switch fails open into **hub mode**, broadcasting all unicast frames to every port |
+| **On-Path (MitM) & Replay** | Intercepts, modifies, or re-transmits captured authentication tokens/packets between client and server | TLS certificate mismatch warnings; duplicate session tokens replayed from a different IP |
+| **VLAN Hopping** | Attacker sends double-tagged `802.1Q` frames or spoofs DTP trunk negotiation to jump across VLANs | Traffic crossing segmented VLAN boundaries without passing through a router/firewall |
+
+---
+
+## 3. Application & Authentication Attack Indicators
+
+| Attack Type | Mechanism | Key Exam Indicator |
+| :--- | :--- | :--- |
+| **Password Spraying** | Tests **one common password** (e.g., `Winter2026!`) across **thousands of usernames** | Low failed-login count per account (avoids account lockout), massive spike in global failed logins across many users |
+| **Credential Stuffing** | Automates login attempts using leaked `username:password` pairs from third-party breaches | High volume of failed logins from distributed IPs testing unique username/password pairs |
+| **Brute Force / Dictionary** | Rapidly tries thousands of passwords against a **single target account** | High consecutive failed logins on one username, triggering account lockout alerts |
+| **Downgrade Attack** | Forces a client and server to negotiate an older, weak cryptographic protocol (`TLS 1.0`, `SSLv3`, `SMBv1`) | Security logs showing legacy cipher suites (`RC4`, `DES`) negotiated despite modern TLS support |
+| **Session Hijacking** | Steals or predicts an active session cookie/token (`JSESSIONID`) to impersonate an authenticated user | Same session ID suddenly appearing from two different geolocations or User-Agents simultaneously |
+
+---
+
+## 4. Host & Account Compromise Indicators
+
+- **Account Lockouts & Impossible Travel:** Multiple lockouts outside business hours, or logins for the same user from two distant countries within 10 minutes.
+- **Resource Consumption Spikes:** Sustained 95–100% CPU/GPU usage during off-hours (often indicates **cryptojacking** or data compression prior to exfiltration).
+- **Unauthorized Scheduled Tasks / Persistence:** New cron jobs (`/etc/crontab`), Windows Scheduled Tasks, registry `Run` keys, or unknown local administrator accounts.
+- **Blocked Outbound Traffic & Missing Logs:** Firewall logs showing repeated outbound blocks to Tor exit nodes or high-risk countries (`C2 beaconing`), or sudden gaps in `journald` / Windows Security Event Logs (`Event ID 1102` — audit log cleared).
+
+---
+
+## 5. Key Exam Distinctions & Traps
+
+- **Password Spraying vs. Brute Force vs. Credential Stuffing:**
+  - **1 username + 10,000 passwords** = **Brute Force** (triggers account lockout).
+  - **10,000 usernames + 1 common password** = **Password Spraying** (specifically designed to *evade* account lockout thresholds).
+  - **10,000 leaked username:password pairs from another breach** = **Credential Stuffing** (exploits password reuse).
+- **ARP Poisoning vs. DNS Poisoning:**
+  - **ARP Poisoning** operates at **Layer 2** on the local subnet (duplicate MAC address in `arp -a`).
+  - **DNS Poisoning** operates at **Layer 7** (corrupted domain-to-IP resolution affecting anyone querying that DNS server).
+- **Fileless Malware:** Whenever an exam scenario describes malicious PowerShell commands running directly in memory with **no executable file saved on the hard drive**, the answer is **Fileless malware** (using Living-off-the-Land binaries).
+
+---
+
+## 6. Practical Lab Verification (Kali Linux)
+
+### Inspecting Layer 2 ARP Cache & Active Network Connections (`ip neigh` & `ss`)
+Verifying local ARP neighbor mappings (checking for duplicate MAC addresses) and inspecting active TCP connections for anomalous outbound sessions:
+
+```text
+# 1. Inspect Layer 2 ARP / neighbor table (look for duplicate MACs across different IPs)
+$ ip neigh show
+192.168.1.1 dev eth0 lladdr aa:bb:cc:dd:ee:01 REACHABLE
+
+# 2. Check established outbound TCP connections and owning processes
+$ ss -tup state established
+Netid  Recv-Q  Send-Q  Local Address:Port     Peer Address:Port
+tcp    0       0       192.168.1.50:48210     93.184.216.34:443

@@ -1,0 +1,77 @@
+# CompTIA Security+ (SY0-701) — Objective 2.2: Threat Vectors & Attack Surfaces
+
+**Objective:** Explain common threat vectors and attack surfaces.  
+**Study Date:** November 29, 2026  
+
+---
+
+## 1. Message-Based & Social Engineering Vectors
+
+| Vector | Delivery Channel | Mechanism & Exam Distinction |
+| :--- | :--- | :--- |
+| **Phishing** | Mass email | Broad, untargeted fraudulent emails attempting to harvest credentials or deliver malware |
+| **Spear Phishing** | Targeted email | Researched, personalized email aimed at a specific individual, department, or organization |
+| **Whaling** | Executive email | High-profile spear phishing targeting C-level executives (CEO, CFO), board members, or politicians |
+| **Vishing** | Voice / Phone call | Voice social engineering (including VoIP spoofing and AI voice cloning) to extract MFA codes or wire approvals |
+| **Smishing** | SMS / Text message | Fraudulent text messages with malicious links (e.g., fake package delivery or bank alerts) |
+| **BEC (Business Email Compromise)** | Compromised or spoofed corporate email | Attacker hijacks or spoofs an executive/vendor mailbox to authorize fraudulent wire transfers or payroll changes—often contains **no malware attachment** |
+| **IM / Messaging Apps** | Slack, Teams, WhatsApp, Telegram | Malicious links or social engineering inside trusted workplace or personal chat platforms |
+
+---
+
+## 2. Technical, Network & Supply Chain Vectors
+
+| Vector / Attack Surface | Description | Key Security Risk |
+| :--- | :--- | :--- |
+| **Supply Chain Compromise** | Injecting malicious code into a trusted third-party vendor update, open-source package, or hardware component | Bypasses perimeter defenses because the update carries a valid vendor digital signature |
+| **Default Credentials** | Factory-set usernames/passwords (`admin/admin`) left unchanged on routers, IoT devices, or databases | Instant administrative takeover without needing exploits |
+| **Open Service Ports & Unsecure Protocols** | Unnecessary exposed ports (`21` FTP, `23` Telnet, `445` SMB, `3389` RDP) or cleartext protocols (`HTTP`, `LDAP`, `SNMPv1/v2`) | Enables brute-force logins, lateral movement, and credential sniffing |
+| **Unsecure Networks** | Open public Wi-Fi, unencrypted wireless networks, or **Evil Twin** rogue access points | Allows Man-in-the-Middle (MitM) interception and session hijacking |
+| **Removable Media** | Found USB flash drives, malicious HID devices (e.g., Rubber Ducky), infected external drives | Bypasses network email/web filters via physical insertion (`AutoRun` / keystroke injection) |
+| **Vulnerable Software & Unpatched Systems** | End-of-life (EOL) OSes, outdated web frameworks, unpatched internet-facing services | Directly exploitable via public CVEs |
+
+---
+
+## 3. Human & Physical Attack Surfaces
+
+- **Social Engineering Principles (Why Humans Click):**
+  - **Authority:** Impersonating IT support, law enforcement, or the CEO.
+  - **Urgency / Scarcity:** *"Your account will be suspended in 15 minutes!"*
+  - **Intimidation:** Threatening legal action, fines, or job loss.
+  - **Consensus / Social Proof:** *"Everyone in your department has already completed this form."*
+  - **Familiarity / Liking:** Building rapport or posing as a trusted colleague.
+- **Physical Vectors:**
+  - **Tailgating / Piggybacking:** Following an authorized employee through a badge-controlled door.
+  - **Shoulder Surfing:** Observing passwords or PINs entered on a screen/keypad in public spaces.
+  - **Dumpster Diving:** Recovering unshredded sensitive documents, network diagrams, or discarded hardware.
+
+---
+
+## 4. Key Exam Distinctions & Traps
+
+- **BEC vs. Phishing:** If a scenario describes an attacker taking over a CFO's real email thread or spoofing a supplier invoice to redirect a bank transfer **without malicious links or attachments**, select **Business Email Compromise (BEC)**.
+- **Supply Chain vs. Zero-Day:** If malware enters an organization through a **legitimate, digitally signed software update** from a trusted vendor, the vector is **Supply Chain**, even if a zero-day was used against the vendor upstream.
+- **Rogue AP vs. Evil Twin:** A **Rogue AP** is any unauthorized wireless access point plugged into the corporate network (often by an employee for convenience). An **Evil Twin** is a malicious AP broadcasting the **exact same SSID** as a legitimate network to trick users into connecting for MitM interception.
+
+---
+
+## 5. Practical Lab Verification (Kali Linux)
+
+### Attack Surface Enumeration — Identifying Exposed Ports & Cleartext Services (`ss` & `nmap`)
+Auditing local listening sockets and scanning a local lab target to identify open ports and unsecure protocols:
+
+```text
+# 1. Inspect local listening TCP/UDP sockets on host
+$ ss -tulnp
+Netid  State   Recv-Q  Send-Q  Local Address:Port   Peer Address:Port
+udp    UNCONN  0       0       127.0.0.53%lo:53     0.0.0.0:*
+tcp    LISTEN  0       128     127.0.0.1:22         0.0.0.0:*
+
+# 2. Scan loopback interface for exposed services and banner versions
+$ nmap -sV 127.0.0.1
+Starting Nmap 7.95 ( [https://nmap.org](https://nmap.org) )
+Nmap scan report for localhost (127.0.0.1)
+Host is up (0.000080s latency).
+Not shown: 999 closed tcp ports (conn-refused)
+PORT   STATE SERVICE VERSION
+22/tcp open  ssh     OpenSSH 9.x (protocol 2.0)

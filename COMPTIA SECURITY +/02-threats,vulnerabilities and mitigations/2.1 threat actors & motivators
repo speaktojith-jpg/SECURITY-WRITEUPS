@@ -1,0 +1,65 @@
+# CompTIA Security+ (SY0-701) — Objective 2.1: Threat Actors & Motivations
+
+**Objective:** Compare and contrast common threat actors and motivations.  
+**Study Date:** November 29, 2026  
+
+---
+
+## 1. Threat Actor Profiles & Attributes
+
+| Threat Actor | Internal vs. External | Resources & Funding | Sophistication | Primary Motivation(s) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Nation-State (APT)** | External | Unlimited (state-backed budgets, dedicated cyber units) | **Very High** — custom zero-days, supply chain implants | Espionage, geopolitical advantage, critical infrastructure sabotage |
+| **Organized Crime** | External | High (funded by ransomware, fraud, underground markets) | **High** — Ransomware-as-a-Service (RaaS), modular banking trojans | Direct financial gain, extortion |
+| **Hacktivist** | External | Low to Moderate (crowdsourced or volunteer-run) | **Low to Moderate** — public DDoS tools, CMS exploits | Political, ideological, environmental, or social activism |
+| **Insider Threat** | **Internal** | Low (relies on existing authorized access) | **Low to High** — varies by role (IT admin vs. general staff) | Revenge/grievance, financial gain, coercion, or **unintentional negligence** |
+| **Shadow IT** | **Internal** | Low (departmental budgets or free SaaS tiers) | **Low** — non-malicious intent, bypasses security review | Convenience, speed, avoiding slow IT procurement processes |
+| **Unskilled Attacker (Script Kiddie)** | External | Very Low | **Very Low** — runs downloaded scripts/tools without understanding code | Thrill, bragging rights, curiosity, notoriety |
+
+---
+
+## 2. Deep-Dive on Motivations & Operational Patterns
+
+### A. Nation-State / Advanced Persistent Threat (APT)
+- **Tactics:** Spear phishing, zero-day exploitation, living-off-the-land binaries (`LOLBins`), and firmware/supply-chain implants.
+- **Goal:** Remain undetected for months or years ("low and slow") to exfiltrate intellectual property, state secrets, or pre-position disruptive payloads.
+
+### B. Organized Crime
+- **Tactics:** Double-extortion ransomware (encrypting systems **and** threatening to leak stolen data), Business Email Compromise (BEC), credential stuffing, and ATM jackpotting.
+- **Goal:** Maximize return on investment (ROI) with minimal operational friction.
+
+### C. Hacktivists
+- **Tactics:** Distributed Denial-of-Service (DDoS) floods, website defacement, and public data leaks ("doxing").
+- **Goal:** Public visibility, reputational damage, and disrupting operations of targeted governments or corporations.
+
+### D. Insider Threats (Malicious vs. Negligent)
+- **Malicious Insider:** Disgruntled employee or privileged administrator abusing legitimate credentials to steal source code, sabotage backups, or plant logic bombs.
+- **Unintentional / Negligent Insider:** Employee falling for a phishing link, misconfiguring an AWS S3 bucket as public, or emailing sensitive spreadsheets to the wrong recipient.
+- **Why Dangerous:** Already inside the network perimeter, bypassing external firewalls and perimeter IDS.
+
+### E. Shadow IT
+- **Definition:** Hardware, software, or cloud services deployed by business units without explicit IT or security approval (e.g., spinning up an unauthorized cloud database or using personal file-sharing apps).
+- **Primary Risk:** Creates unmonitored attack surfaces, unpatched assets, and compliance/data-leakage blind spots.
+
+---
+
+## 3. Key Exam Distinctions & Traps
+
+- **Insider Threat vs. Shadow IT:** An **Insider Threat** acts out of malice (revenge/greed) or careless error; **Shadow IT** is specifically driven by employees seeking **efficiency or convenience** by bypassing official IT approval workflows.
+- **APT vs. Organized Crime:** Both are highly sophisticated. If the scenario mentions **espionage, defense contractors, election interference, or multi-year stealthy persistence**, choose **Nation-State (APT)**. If the scenario mentions **ransom demands, wire fraud, or stolen credit card monetization**, choose **Organized Crime**.
+- **Hacktivist vs. Script Kiddie:** Both often use off-the-shelf DDoS or defacement tools. **Hacktivists** are driven by an **ideological/political message**, whereas **Script Kiddies** act for **personal thrill or recognition**.
+
+---
+
+## 4. Flashcard & Scenario Review Q&A
+
+1. **Scenario:** A foreign intelligence unit spends 14 months silently exfiltrating aerospace blueprints from a defense contractor using custom memory-resident malware. Which threat actor is responsible?  
+   **Answer:** Nation-State (Advanced Persistent Threat / APT)
+2. **Scenario:** Following a controversial corporate policy announcement, a group launches a DDoS attack against the company's public website and defaces its homepage with political slogans. Which threat actor type is this?  
+   **Answer:** Hacktivist
+3. **Scenario:** A sales manager signs up for a third-party AI note-taking SaaS tool and connects it to the corporate calendar without consulting IT security. What threat category does this represent?  
+   **Answer:** Shadow IT
+4. **Scenario:** Two weeks after receiving a negative performance review, a database administrator exports the customer table to a personal USB drive before resigning. Which threat actor is this?  
+   **Answer:** Malicious Insider Threat
+5. **Scenario:** An attacker downloads an automated vulnerability scanner and runs a public Metasploit module against random IP ranges to boast on a forum. How is this actor classified?  
+   **Answer:** Unskilled attacker (Script Kiddie)

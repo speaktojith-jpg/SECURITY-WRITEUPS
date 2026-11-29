@@ -1,0 +1,81 @@
+# CompTIA Security+ (SY0-701) — Objective 2.5: Mitigation Techniques
+
+**Objective:** Explain the purpose of mitigation techniques used to secure the enterprise (Segmentation, Access Control, Application Security, Hardening, Patching, and Monitoring).  
+**Study Date:** November 29, 2026  
+
+---
+
+## 1. Network Segmentation & Isolation
+
+| Technique | How It Works | Primary Security Benefit |
+| :--- | :--- | :--- |
+| **VLANs & Subnetting** | Logically separates broadcast domains (e.g., Guest Wi-Fi, IoT, Finance, Servers) at Layer 2/3 | Limits broadcast storms and forces inter-VLAN traffic through a stateful firewall |
+| **Microsegmentation** | Applies granular host- or workload-level zero-trust firewall policies inside data centers and cloud VPCs | Blocks east-west lateral movement even within the same subnet |
+| **Screened Subnet (DMZ)** | Perimeter buffer zone sitting between the untrusted internet and the internal LAN | Hosts public-facing servers (web, reverse proxy, mail) so a breach does not expose internal databases |
+| **Air-Gapping** | Complete physical and electromagnetic isolation from all external networks | Highest isolation for industrial control systems (ICS/SCADA), Root CAs, and classified systems |
+| **Jump Box / Bastion Host** | Hardened single-entry administrative server with strict MFA, logging, and IP allowlisting | Eliminates direct SSH/RDP exposure of internal servers to the internet |
+
+---
+
+## 2. Access Control & Identity Mitigations
+
+| Technique | Mechanism & Exam Distinction |
+| :--- | :--- |
+| **Principle of Least Privilege (PoLP)** | Granting users, service accounts, and processes only the minimum permissions required for their job function |
+| **RBAC vs. ABAC vs. Rule-Based** | **RBAC** assigns permissions by job role; **ABAC** evaluates dynamic attributes (department, device health, time, location); **Rule-Based** enforces static ACL conditions |
+| **Time-of-Day / Geolocation Restrictions** | Denying logins outside working hours or from unauthorized countries |
+| **Privileged Access Management (PAM)** | Just-in-Time (JIT) elevation, credential vaulting, and session recording for administrator accounts |
+| **Multifactor Authentication (MFA)** | Requiring 2+ distinct factors: Something you **know** (password), **have** (FIDO2 key/authenticator app), or **are** (biometric) |
+
+---
+
+## 3. Application & Endpoint Hardening
+
+| Mitigation | Target Vulnerability / Threat | Implementation Details |
+| :--- | :--- | :--- |
+| **Input Validation & Parameterized Queries** | SQL Injection (SQLi), XSS, Command Injection | Reject malformed input on the server side; separate SQL code from user data via prepared statements |
+| **Application Allowlisting** | Unauthorized binaries, ransomware, PUPs | Permits only approved cryptographic hashes, digital signatures, or paths to execute (blocks everything else by default) |
+| **Disabling Unnecessary Ports & Services** | Attack surface expansion, legacy protocol exploits | Closing unused ports (`21`, `23`, `445`), disabling `SMBv1`, removing default accounts |
+| **Host-Based Firewall & HIPS / EDR** | Local lateral movement, memory injection, fileless malware | Blocks unauthorized inbound/outbound host connections and detects anomalous process behavior |
+| **Endpoint Encryption (FDE)** | Physical theft of laptops or mobile devices | Encrypts entire volumes at rest (BitLocker, FileVault, LUKS) backed by TPM |
+| **Configuration Enforcement & Baselines** | Configuration drift, weak default settings | Applying CIS Benchmarks / DISA STIGs via Group Policy (GPO), MDM, or Ansible |
+
+---
+
+## 4. Patch Management, Decommissioning & Monitoring
+
+- **Patch Management:** Testing and deploying OS, firmware, and third-party application updates on a defined SLA schedule (with expedited emergency patching for critical CVEs).
+- **Decommissioning / End-of-Life (EOL) Removal:** Retiring unsupported OSes and hardware—or isolating unavoidable legacy equipment behind WAFs and strict VLAN ACLs.
+- **Change Management:** Requiring CAB review, impact analysis, sandbox testing, and backout plans before modifying production systems.
+- **DNS Filtering & Web Content Filtering:** Blocking known malicious C2 domains, phishing URLs, and unauthorized file-sharing sites at the recursive resolver or proxy layer.
+- **Email Security Controls:** Enforcing **SPF** (authorized sending IPs), **DKIM** (cryptographic message signing), and **DMARC** (alignment policy + reporting) to stop domain spoofing.
+
+---
+
+## 5. Key Exam Distinctions & Traps
+
+- **Allowlisting vs. Denylisting:** **Denylisting** blocks known bad signatures (fails against zero-days/polymorphic malware). **Allowlisting** blocks *everything by default* except explicitly trusted apps—stronger security, higher administrative maintenance.
+- **SPF vs. DKIM vs. DMARC:**
+  - **SPF:** DNS TXT record listing which mail servers are authorized to send on behalf of a domain.
+  - **DKIM:** Adds a cryptographic signature header verified via the sender's public key in DNS.
+  - **DMARC:** Tells receiving mail servers what to do (`none`, `quarantine`, `reject`) if SPF/DKIM fail and sends aggregate reports back to the domain owner.
+- **Decommissioning vs. Compensating Control:** If hardware/software is **End-of-Life (EOL)** and can be replaced, **decommission** it. If a medical/manufacturing system *cannot* be upgraded due to vendor constraints, isolate it via **network segmentation / WAF (compensating control)**.
+
+---
+
+## 6. Practical Lab Verification (Kali Linux)
+
+### Hardening Audit — Auditing Open Listening Ports & DNS Email Records (`ss` & `dig`)
+Verifying local attack surface reduction and checking SPF/DMARC DNS TXT records:
+
+```text
+# 1. Verify no unexpected services are listening on all interfaces (0.0.0.0 / ::)
+$ ss -tuln | grep -E '0\.0\.0\.0:|:::'
+(minimal or empty output confirms services are bound only to localhost or disabled)
+
+# 2. Query SPF and DMARC DNS records for a domain
+$ dig +short TXT example.com | grep "v=spf1"
+"v=spf1 -all"
+
+$ dig +short TXT _dmarc.example.com
+"v=DMARC1;p=reject;sp=reject;adkim=s;aspf=s"

@@ -1,0 +1,95 @@
+# Booting Android to Kali Linux (Kali NetHunter on OnePlus 7T Pro)
+
+## Overview
+
+This report documents the process of taking a second-hand **OnePlus 7T Pro (`HD1913`, codename `hotdog`, EEA/EU)** on OxygenOS 12, rolling it back to OxygenOS 11, unlocking the bootloader, rooting with **Magisk**, deploying the **Kali NetHunter** full `arm64` chroot, and troubleshooting a **Qualcomm CrashDump Mode** kernel panic during deployment.
+
+The goal is a portable mobile offensive security / lab platform running a full Kali Linux environment alongside Android, with a clear path toward kernel-level USB HID (`/dev/hidg0`) and external Wi-Fi monitor mode/injection support.
+
+---
+
+## Target & Lab Environment
+
+* **Target Device:** OnePlus 7T Pro (`HD1913`, EU variant, `hotdog`)
+* **Initial State:** OxygenOS 12, locked bootloader
+* **Target Base OS:** OxygenOS 11 (`14.E.31` rollback build)
+* **Root & Recovery Stack:** Magisk v31.1, temporary TWRP (`twrp-3.7.0_11-0-hotdog.img`)
+* **NetHunter Package:** `kali-nethunter-2026.3-oneplus7-oos-eleven-full.zip` (~2.0 GB full chroot + kernel/overlay)
+* **Host Workstation:** Linux (`fastboot`, `adb`, payload extraction utilities)
+
+---
+
+## Step-by-Step Execution Log
+
+### 1. Integrity Check & Rollback to OxygenOS 11
+
+Before modifying boot partitions or unlocking the bootloader, verify verified boot integrity and roll back from OxygenOS 12 to OxygenOS 11 using the official downgrade package:
+
+* Confirm initial verified boot status (`verifiedbootstate = green`).
+* Place the OxygenOS 11 downgrade zip on internal storage and run **Local Install / Local Upgrade** to move from OxygenOS 12 to OxygenOS 11 (`14.E.31`).
+
+### 2. Bootloader Unlock & Magisk Root
+
+1. Enable **OEM unlocking** and **USB debugging** in Developer Options.
+2. Reboot to the bootloader and unlock the device state:
+   ```bash
+   adb reboot bootloader
+   sudo fastboot flashing unlock
+   ```
+   *(Note: Unlocking wipes user data; confirm `ro.boot.flash.locked = 0` / `DEVICE STATE - unlocked`.)*
+3. Boot temporary TWRP without permanently overwriting recovery:
+   ```bash
+   sudo fastboot boot twrp-3.7.0_11-0-hotdog.img
+   ```
+4. Flash `Magisk.zip` (packaged from `Magisk.apk`) onto the active slot (`boot_b`) and reboot into OxygenOS 11 with Magisk v31.1 active.
+
+### 3. NetHunter Full Deployment & Qualcomm CrashDump Incident
+
+1. Push `Magisk.apk` (as `Magisk.zip`) and `kali-nethunter-2026.3-oneplus7-oos-eleven-full.zip` to `/sdcard/`.
+2. Flash the NetHunter Full zip via Magisk. The installer runs `AnyKernel3` boot patching on the active slot (`_b`) and extracts the Kali `arm64` full chroot to `/data/local/nhsystem/kali-arm64`.
+3. **Failure Observed — Qualcomm CrashDump Mode:**
+   * Rebooting after flashing the `2026.3` `oneplus7-oos-eleven` package triggered **Qualcomm CrashDump Mode** (kernel panic).
+   * **Root Cause Analysis:** The injected NetHunter kernel build targets the later OxygenOS 11 build (`11.0.9.1.HD01BA`) rather than the `11.0.0.2` (`14.E.31`) rollback base, causing a kernel/DTB/driver mismatch on boot.
+
+### 4. Recovery via Stock `boot.img` Extraction & `fastboot`
+
+1. Exit CrashDump Mode by holding **Volume Up + Power** (~10–15 seconds) until power-off, then enter Fastboot Mode (**Volume Up + Volume Down + Power**).
+2. Extract `boot.img` from the `payload.bin` inside the verified OxygenOS 11 (`14.E.31`) rollback zip using `payload-dumper-go`:
+   ```bash
+   ./payload-dumper-go -p boot -o ./oos11_boot OnePlus7TProOxygen_14.E.31_OTA_0310_all_2112102111_downgrade_ba3db85d371d41dd.zip
+   ```
+3. Flash the clean stock `boot.img` back to `boot_b` and reboot:
+   ```bash
+   sudo fastboot flash boot_b ./oos11_boot/boot.img
+   sudo fastboot reboot
+   ```
+4. Re-flash `Magisk.zip` via temporary TWRP (`sudo fastboot boot twrp-3.7.0_11-0-hotdog.img`) so root is restored on the clean stock boot image while keeping `/data/local/nhsystem/kali-arm64` intact.
+
+### 5. Post-Recovery Configuration & OTA Lockout
+
+1. **Magisk v31.1 Superuser Toggles:** Manually enable root permissions in **Magisk → Superuser** for **NetHunter**, **NetHunter Store**, and **NetHunter Terminal** (Magisk v31.1 relies on explicit Superuser toggles rather than interactive prompts).
+2. **Chroot Verification:** Start the chroot in **Kali Chroot Manager** (`/data/local/nhsystem/kali-arm64` -> `Running!`) and open a **KALI** session in **NetHunter Terminal**.
+3. **Disable OnePlus OTA Updates:** Switch to a **New Root Shell** tab in **NetHunter Terminal** (Android root namespace, where `pm` is available—running `pm` inside the `kali` chroot returns `command not found`) and disable the updater service:
+   ```bash
+   pm disable com.oneplus.opbackup
+   ```
+   Expected output: `Package com.oneplus.opbackup new state: disabled`.
+
+---
+
+## Current Capabilities vs. Remaining Kernel Work
+
+| Area | Current Status | Notes |
+| :--- | :--- | :--- |
+| **OS & Bootloader** | OxygenOS 11 (`14.E.31`), unlocked, OTA disabled | Safe from unexpected OTA overwrites |
+| **Root & Chroot** | Magisk v31.1 active; Kali `arm64` chroot running | Full userspace tools (`msfconsole`, `nmap`, CLI/KeX) work |
+| **Active Kernel** | Stock `4.14.190-perf+` | `/dev/hidg*` not present yet |
+| **USB HID / BadUSB & External Wi-Fi** | Pending matching NetHunter kernel | Requires OOS `11.0.9.1.HD01BA` + matching kernel or a compatible `AnyKernel3` NetHunter kernel for `hotdog` OOS 11 |
+
+---
+
+## Lessons Learned & Operational Notes
+
+* **Always keep stock `boot.img` extracted before kernel flashing:** Having the stock `boot.img` ready in `fastboot` turns a CrashDump panic into a ~2-minute recovery.
+* **Know your shell context (`Android Root Shell` vs. `Kali` chroot):** Android commands like `pm` run in the Android shell (`New Root Shell`), whereas Kali tools like `msfconsole` live inside the `kali` chroot.
+* **Match kernel base to firmware build:** Mismatched OOS 11 sub-builds can panic on boot; align the firmware build (`11.0.9.1.HD01BA`) or use a verified standalone `AnyKernel3` NetHunter kernel for the target build and re-flash `Magisk.zip` afterward.

@@ -93,3 +93,21 @@ Before modifying boot partitions or unlocking the bootloader, verify verified bo
 * **Always keep stock `boot.img` extracted before kernel flashing:** Having the stock `boot.img` ready in `fastboot` turns a CrashDump panic into a ~2-minute recovery.
 * **Know your shell context (`Android Root Shell` vs. `Kali` chroot):** Android commands like `pm` run in the Android shell (`New Root Shell`), whereas Kali tools like `msfconsole` live inside the `kali` chroot.
 * **Match kernel base to firmware build:** Mismatched OOS 11 sub-builds can panic on boot; align the firmware build (`11.0.9.1.HD01BA`) or use a verified standalone `AnyKernel3` NetHunter kernel for the target build and re-flash `Magisk.zip` afterward.
+
+## Final Upgrade Roadblock & Stopped Phase
+
+### Current Stable Baseline (Stopped Phase)
+- **Classification:** Rooted Kali NetHunter Lite (Magisk v31.1 root on `boot_b`, native Kali `arm64` chroot mounted at `/data/local/nhsystem/kali-arm64`)
+- **Firmware:** OxygenOS `11.0.5.1.HD01BA` (`14.E.31`), stock kernel `4.14.190-perf+`
+- **OTA Protection:** `com.oneplus.opbackup` disabled via ADB; global `ota_disable_automatic_update` set to `1`
+- **Status:** Fully stabilized for CLI/chroot tooling (`nmap`, `metasploit`, `bettercap`, `wireshark`, `impacket`, KeX).
+
+### Why the Full Custom-Kernel Upgrade Was Paused
+- **Prebuilt Kernel Mismatch (CrashDump):** Flashing prebuilt NetHunter OxygenOS 11 kernels triggered **Qualcomm CrashDump Mode** because the available `oneplus7-oos-eleven` releases and `kimocoder/nethunter_kernel_oneplus7` branches target newer upstream `4.14` patch levels than `11.0.5.1.HD01BA` (`4.14.190`):
+  - `r-11.0` branch: `4.14.248` (+58 patch levels ahead)
+  - `r-11.0-old` branch: `4.14.236` (+46 patch levels ahead)
+- **Source Build Overhead:** Achieving native USB HID (`/dev/hidg*`) and Wi-Fi monitor mode/injection on this exact firmware requires cloning the `4.14.190` `sm8150` source base, extracting `/proc/config.gz`, patching `CONFIG_USB_G_HID` and `mac80211`, and cross-compiling a custom `Image.gz-dtb`.
+
+### Strategic Pivot
+- Kept the OnePlus 7T Pro on its reliable **Rooted NetHunter Lite** baseline for heavy Linux CLI/chroot workloads.
+- Pivoted to an **ESP32-S3 (`XH-S3E N16R8`, 16 MB Flash / 8 MB PSRAM, dual USB-C, external antenna)** for dedicated hardware-level **2.4 GHz Wi-Fi / BLE sniffing** and **native USB HID (BadUSB)** with zero risk of bricking the phone.

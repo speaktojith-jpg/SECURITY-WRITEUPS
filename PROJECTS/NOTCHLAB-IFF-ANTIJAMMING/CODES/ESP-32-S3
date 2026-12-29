@@ -1,0 +1,106 @@
+/*
+ * NotchLab ESP32-S3 Real-Time Adaptive Anti-Jamming DSP Node
+ * Hardware: ESP32-S3 (dual-core 240 MHz, hardware FPU)
+ * Safe Lab Demo: Processes ADC/wired loopback or onboard synthetic IFF + Jammer
+ * Serial Output: CSV @ 115200 baud -> connect directly in NotchLab Hardware Kit
+ * Format: rx,filtered,sinr_in_db,sinr_out_db,latency_us
+ */
+
+#include <Arduino.h>
+#include <math.h>
+
+// Set to true if feeding wired baseband loopback from Arduino DAC/PWM to GPIO1
+static const bool USE_EXTERNAL_ADC = false;
+static const int  ADC_PIN_RX       = 1;     // ADC1_CH0 (max 3.3V, AC-coupled 1.65V bias!)
+
+// Active filter config exported from NotchLab
+static const int   FILTER_ORDER = 16;
+static const float NLMS_MU      = 0.300f;
+static const float FS_DEMO_HZ   = 20000.0f; // 20 kSps lab baseband demo rate
+static const float JAM_FREQ_HZ  = 2100.0f; // Scaled to lab kHz band
+
+float w[FILTER_ORDER];
+float x_buf[FILTER_ORDER];
+uint32_t sample_idx = 0;
+float prev_rx = 0.0f;
+
+float win_sig = 0.0f, win_err_in = 0.0f, win_err_out = 0.0f;
+uint32_t win_count = 0;
+
+void setup() {
+  Serial.begin(115200);
+  analogReadResolution(12);
+  memset(w, 0, sizeof(w));
+  memset(x_buf, 0, sizeof(x_buf));
+  delay(400);
+  Serial.println("# NotchLab ESP32-S3 DSP Ready");
+  Serial.println("rx,filtered,sinr_in_db,sinr_out_db,latency_us");
+}
+
+// Mode S inspired pulse burst envelope scaled for 20 kSps oscilloscope/serial view
+float synthIffPulse(uint32_t idx) {
+  uint32_t pos = idx % 200;
+  // Preamble pulses (4 pulses) + data slots
+  if ((pos >= 10 && pos < 16) || (pos >= 22 && pos < 28) ||
+      (pos >= 46 && pos < 52) || (pos >= 58 && pos < 64) ||
+      (pos >= 80 && pos < 86) || (pos >= 98 && pos < 104)) {
+    return 1.0f;
+  }
+  return 0.0f;
+}
+
+void loop() {
+  uint32_t t0 = micros();
+
+  float clean = synthIffPulse(sample_idx);
+  float rx = 0.0f;
+  if (USE_EXTERNAL_ADC) {
+    // Convert 12-bit ADC (centered ~2048) to normalized baseband [-1.5 .. 1.5]
+    rx = ((float)analogRead(ADC_PIN_RX) - 2048.0f) / 1024.0f;
+  } else {
+    float t = (float)sample_idx / FS_DEMO_HZ;
+    float jam = 1.15f * sinf(2.0f * (float)M_PI * (JAM_FREQ_HZ / 10.0f + 1.0f) * t * 100.0f);
+    rx = clean + jam;
+  }
+
+  // Adaptive Line Enhancer / NLMS Notch Canceller
+  for (int i = FILTER_ORDER - 1; i > 0; --i) x_buf[i] = x_buf[i - 1];
+  x_buf[0] = prev_rx;
+  prev_rx = rx;
+
+  float y_hat = 0.0f;
+  float energy = 0.01f;
+  for (int i = 0; i < FILTER_ORDER; ++i) {
+    y_hat  += w[i] * x_buf[i];
+    energy += x_buf[i] * x_buf[i];
+  }
+
+  float filtered = rx - y_hat;
+  float gain = (NLMS_MU / energy) * filtered;
+  for (int i = 0; i < FILTER_ORDER; ++i) {
+    w[i] = constrain(w[i] + gain * x_buf[i], -4.0f, 4.0f);
+  }
+
+  uint32_t proc_us = micros() - t0;
+
+  win_sig     += clean * clean;
+  win_err_in  += (rx - clean) * (rx - clean);
+  win_err_out += (filtered - clean) * (filtered - clean);
+  win_count++;
+
+  // Decimate serial output so Web Serial plots stay smooth (~40 lines/sec)
+  if (win_count >= 16) {
+    float sinr_in  = 10.0f * log10f(fmaxf(win_sig, 1e-4f) / fmaxf(win_err_in, 1e-4f));
+    float sinr_out = 10.0f * log10f(fmaxf(win_sig, 1e-4f) / fmaxf(win_err_out, 1e-4f));
+    Serial.print(rx, 3);       Serial.print(',');
+    Serial.print(filtered, 3); Serial.print(',');
+    Serial.print(sinr_in, 2);  Serial.print(',');
+    Serial.print(sinr_out, 2); Serial.print(',');
+    Serial.println(proc_us);
+
+    win_sig = win_err_in = win_err_out = 0.0f;
+    win_count = 0;
+    delay(18);
+  }
+  sample_idx++;
+}
